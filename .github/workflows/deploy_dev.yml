@@ -1,0 +1,81 @@
+name: Deploy — Dev (Firebase)
+
+on:
+  push:
+    branches: [ develop ]
+
+jobs:
+
+  deploy_dev:
+    name: Build & deploy devDebug → Firebase App Distribution
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          cache-read-only: true
+
+      # ── Secrets ──────────────────────────────────────────────────────────────
+      - name: Write secrets.properties
+        run: |
+          echo "BASE_URL_DEV=${{ secrets.BASE_URL_DEV }}" >> secrets.properties
+          echo "BASE_URL_STAGING=${{ secrets.BASE_URL_STAGING }}" >> secrets.properties
+          echo "BASE_URL_PROD=${{ secrets.BASE_URL_PROD }}" >> secrets.properties
+
+      - name: Write google-services.json (dev)
+        run: echo '${{ secrets.GOOGLE_SERVICES_JSON_DEV }}' > app/src/dev/google-services.json
+
+      # ── Build ─────────────────────────────────────────────────────────────────
+      - name: Run unit tests before deploy
+        run: ./gradlew testDevDebugUnitTest
+
+      - name: Assemble devDebug APK
+        run: ./gradlew assembleDevDebug
+
+      # ── Upload to Firebase App Distribution ───────────────────────────────────
+      - name: Upload to Firebase App Distribution
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_APP_ID_DEV }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          groups: internal-testers
+          file: app/build/outputs/apk/dev/debug/app-dev-debug.apk
+          releaseNotes: |
+            Branch: ${{ github.ref_name }}
+            Commit: ${{ github.sha }}
+            Message: ${{ github.event.head_commit.message }}
+
+      # ── Notify ────────────────────────────────────────────────────────────────
+      - name: Post Slack notification (success)
+        if: success()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "✅ *FarmPlusTech Dev* deployed to Firebase\n*Commit:* ${{ github.event.head_commit.message }}\n*By:* ${{ github.actor }}"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+
+      - name: Post Slack notification (failure)
+        if: failure()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "❌ *FarmPlusTech Dev* deploy failed\n*Commit:* ${{ github.event.head_commit.message }}\n*By:* ${{ github.actor }}\n*Run:* ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
