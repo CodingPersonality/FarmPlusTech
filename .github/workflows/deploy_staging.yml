@@ -1,0 +1,89 @@
+name: Deploy — Staging (Firebase)
+
+on:
+  push:
+    branches: [ staging ]
+
+jobs:
+
+  deploy_staging:
+    name: Build & deploy stagingRelease → Firebase App Distribution
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          cache-read-only: true
+
+      # ── Secrets ──────────────────────────────────────────────────────────────
+      - name: Write secrets.properties
+        run: |
+          echo "BASE_URL_DEV=${{ secrets.BASE_URL_DEV }}" >> secrets.properties
+          echo "BASE_URL_STAGING=${{ secrets.BASE_URL_STAGING }}" >> secrets.properties
+          echo "BASE_URL_PROD=${{ secrets.BASE_URL_PROD }}" >> secrets.properties
+
+      - name: Write google-services.json (staging)
+        run: echo '${{ secrets.GOOGLE_SERVICES_JSON_STAGING }}' > app/src/staging/google-services.json
+
+      - name: Write keystore
+        run: |
+          echo '${{ secrets.KEYSTORE_BASE64 }}' | base64 --decode > app/farmplustech-release.jks
+          echo "storeFile=farmplustech-release.jks"      >> keystore.properties
+          echo "storePassword=${{ secrets.KEYSTORE_STORE_PASSWORD }}" >> keystore.properties
+          echo "keyAlias=${{ secrets.KEYSTORE_KEY_ALIAS }}"           >> keystore.properties
+          echo "keyPassword=${{ secrets.KEYSTORE_KEY_PASSWORD }}"     >> keystore.properties
+
+      # ── Build ─────────────────────────────────────────────────────────────────
+      - name: Run unit tests before deploy
+        run: ./gradlew testStagingReleaseUnitTest
+
+      - name: Assemble stagingRelease APK
+        run: ./gradlew assembleStagingRelease
+
+      # ── Upload to Firebase App Distribution ───────────────────────────────────
+      - name: Upload to Firebase App Distribution
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_APP_ID_STAGING }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          groups: qa-testers, stakeholders
+          file: app/build/outputs/apk/staging/release/app-staging-release.apk
+          releaseNotes: |
+            Branch: ${{ github.ref_name }}
+            Commit: ${{ github.sha }}
+            Message: ${{ github.event.head_commit.message }}
+
+      # ── Notify ────────────────────────────────────────────────────────────────
+      - name: Post Slack notification (success)
+        if: success()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "✅ *FarmPlusTech Staging* deployed to Firebase\n*Commit:* ${{ github.event.head_commit.message }}\n*By:* ${{ github.actor }}"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+
+      - name: Post Slack notification (failure)
+        if: failure()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "❌ *FarmPlusTech Staging* deploy failed\n*Commit:* ${{ github.event.head_commit.message }}\n*By:* ${{ github.actor }}\n*Run:* ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
