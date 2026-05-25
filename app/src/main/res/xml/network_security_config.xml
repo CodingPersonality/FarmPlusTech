@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- By default, cleartext traffic is disabled for all domains on Android 9+. -->
+    <!-- We explicitly declare it here for older versions and clarity. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <!-- Example: Allow cleartext traffic only for localhost during development -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">10.0.2.2</domain> <!-- Emulator localhost -->
+        <domain includeSubdomains="true">localhost</domain>
+    </domain-config>
+
+    <!-- Example: Certificate pinning for the production API -->
+    <!--
+    <domain-config>
+        <domain includeSubdomains="true">api.farmplustech.patel.com</domain>
+        <pin-set expiration="2027-01-01">
+            <pin digest="SHA-256">7HIpactkIAq2Y49orFOOQKurWxmmSFZhBCoQYcRhJ3Y=</pin>
+            <pin digest="SHA-256">backup_pin_here</pin>
+        </pin-set>
+    </domain-config>
+    -->
+</network-security-config>

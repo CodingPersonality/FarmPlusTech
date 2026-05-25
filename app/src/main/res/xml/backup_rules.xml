@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERATED SKELETON - DO NOT EDIT -->
+<!--
+    Android Auto Backup rules (android:dataExtractionRules on API 31+;
+    android:fullBackupContent on older APIs).
+
+    This configuration excludes all sensitive user data from cloud backups.
+    Tokens, session data, and encrypted data are explicitly excluded.
+    Adjust to include/exclude specific files as features are added.
+-->
+<full-backup-content>
+    <!-- Exclude all shared preferences from backup (may contain tokens/session data) -->
+    <exclude domain="sharedpref" path="." />
+    <!-- Exclude all database files (encrypted; backup would be unusable anyway) -->
+    <exclude domain="database" path="." />
+    <!-- Exclude all DataStore files (encrypted preferences) -->
+    <exclude domain="file" path="datastore" />
+    <!-- Exclude the app's entire external storage -->
+    <exclude domain="external" path="." />
+</full-backup-content>

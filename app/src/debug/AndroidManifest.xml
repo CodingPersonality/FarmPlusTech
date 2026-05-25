@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!--
+            Suppress the "Leaks" companion launcher icon from LeakCanary in debug builds.
+            LeakCanary declares an activity-alias (LeakLauncherActivity) that adds
+            a launcher icon. We override it with enabled="false" to hide the icon.
+            This is only compiled in debug configurations where LeakCanary is present,
+            avoiding manifest merger warnings in release builds.
+        -->
+        <activity-alias
+            android:name="leakcanary.internal.activity.LeakLauncherActivity"
+            android:enabled="false"
+            android:targetActivity="leakcanary.internal.activity.LeakActivity"
+            tools:node="replace" />
+    </application>
+</manifest>

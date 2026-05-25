@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERATED SKELETON - DO NOT EDIT -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Launcher icon colors -->
+    <color name="ic_launcher_background">#1B6B3A</color>
+    <color name="ic_launcher_foreground">#FFFFFF</color>
+
+    <!-- Splash screen background (light mode) -->
+    <color name="splash_bg">#FFFFFF</color>
+</resources>
+

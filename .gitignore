@@ -1,0 +1,21 @@
+*.iml
+.gradle
+local.properties
+/.idea
+/build
+/captures
+.externalNativeBuild
+.cxx
+
+# Security/Secrets
+secrets.properties
+local.properties
+keystore.properties
+*.jks
+*.keystore
+google-services.json
+
+# Build files
+build/
+/build
+/app/build
