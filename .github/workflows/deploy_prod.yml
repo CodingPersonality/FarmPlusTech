@@ -1,0 +1,110 @@
+name: Deploy — Production (Play Store)
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+
+  deploy_prod:
+    name: Build & deploy prodRelease → Play Store internal track
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          cache-read-only: true
+
+      # ── Secrets ──────────────────────────────────────────────────────────────
+      - name: Write secrets.properties
+        run: |
+          echo "BASE_URL_DEV=${{ secrets.BASE_URL_DEV }}" >> secrets.properties
+          echo "BASE_URL_STAGING=${{ secrets.BASE_URL_STAGING }}" >> secrets.properties
+          echo "BASE_URL_PROD=${{ secrets.BASE_URL_PROD }}" >> secrets.properties
+
+      - name: Write google-services.json (prod)
+        run: echo '${{ secrets.GOOGLE_SERVICES_JSON_PROD }}' > app/src/prod/google-services.json
+
+      - name: Decode & write keystore
+        run: |
+          echo '${{ secrets.KEYSTORE_BASE64 }}' | base64 --decode > app/farmplustech-release.jks
+          echo "storeFile=farmplustech-release.jks"                   >> keystore.properties
+          echo "storePassword=${{ secrets.KEYSTORE_STORE_PASSWORD }}" >> keystore.properties
+          echo "keyAlias=${{ secrets.KEYSTORE_KEY_ALIAS }}"           >> keystore.properties
+          echo "keyPassword=${{ secrets.KEYSTORE_KEY_PASSWORD }}"     >> keystore.properties
+
+      # ── Auto-increment version code ───────────────────────────────────────────
+      - name: Set version code from run number
+        run: |
+          sed -i "s/versionCode = .*/versionCode = ${{ github.run_number }}/" app/build.gradle.kts
+
+      # ── Full test suite before production release ─────────────────────────────
+      - name: Run full unit test suite
+        run: ./gradlew testProdReleaseUnitTest
+
+      - name: Run Detekt
+        run: ./gradlew detekt
+
+      # ── Build signed AAB ──────────────────────────────────────────────────────
+      - name: Bundle prodRelease AAB
+        run: ./gradlew bundleProdRelease
+
+      # ── Upload to Play Store internal track ───────────────────────────────────
+      - name: Upload AAB to Play Store — internal track
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.patel.farmplustech
+          releaseFiles: app/build/outputs/bundle/prodRelease/*.aab
+          track: internal
+          status: completed
+          whatsNewDirectory: distribution/whatsnew
+
+      # ── Create GitHub release ─────────────────────────────────────────────────
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Release v${{ github.run_number }}
+          body: |
+            ## FarmPlusTech v${{ github.run_number }}
+            **Commit:** ${{ github.sha }}
+            **Deployed to:** Play Store — Internal Track
+          files: app/build/outputs/bundle/prodRelease/*.aab
+          draft: false
+          prerelease: false
+
+      # ── Notify ────────────────────────────────────────────────────────────────
+      - name: Post Slack notification (success)
+        if: success()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "🚀 *FarmPlusTech v${{ github.run_number }}* shipped to Play Store internal track\n*Commit:* ${{ github.event.head_commit.message }}\n*By:* ${{ github.actor }}"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
+
+      - name: Post Slack notification (failure)
+        if: failure()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "❌ *FarmPlusTech PROD* deploy failed — Play Store NOT updated\n*By:* ${{ github.actor }}\n*Run:* ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_WEBHOOK_TYPE: INCOMING_WEBHOOK
