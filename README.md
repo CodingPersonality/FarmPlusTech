@@ -62,3 +62,6 @@ To maintain strict separation of concerns, the app is divided into functional mo
 
 - **Onboarding**: Read [CONTRIBUTING.md](./CONTRIBUTING.md) for our GitHub Flow branching strategy and PR rules.
 - **Architecture Decisions**: Check the `docs/adr/` directory for historical context on why certain libraries or architectural patterns were chosen.
+
+---
+*Testing PR Workflow*
